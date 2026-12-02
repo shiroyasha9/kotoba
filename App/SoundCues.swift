@@ -12,6 +12,11 @@ final class SoundCues {
         let voice: CueVoice
         let start: NSSound?
         let stop: NSSound?
+
+        func setVolume(_ volume: CueVolume) {
+            start?.volume = volume.gain
+            stop?.volume = volume.gain
+        }
     }
 
     private var pair: Pair?
@@ -23,8 +28,17 @@ final class SoundCues {
         set {
             AppDefaults.cueVoice = newValue
             if let pair, pair.voice != newValue {
-                self.pair = Self.load(newValue)
+                self.pair = Self.load(newValue, volume: volume)
             }
+        }
+    }
+
+    /// Saved at once, and set on a loaded pair, so a cue never reads the setting as it plays.
+    var volume: CueVolume {
+        get { AppDefaults.cueVolume }
+        set {
+            AppDefaults.cueVolume = newValue
+            pair?.setVolume(newValue)
         }
     }
 
@@ -32,15 +46,17 @@ final class SoundCues {
     /// `NSSound.play()` does nothing while the same sound plays.
     func play(_ cue: CueVoice.Cue) {
         guard AppDefaults.areSoundCuesOn else { return }
-        let pair = pair ?? Self.load(voice)
+        let pair = pair ?? Self.load(voice, volume: volume)
         self.pair = pair
         guard let sound = cue == .start ? pair.start : pair.stop else { return }
         sound.stop()
         sound.play()
     }
 
-    private static func load(_ voice: CueVoice) -> Pair {
-        Pair(voice: voice, start: sound(voice.soundName(.start)), stop: sound(voice.soundName(.stop)))
+    private static func load(_ voice: CueVoice, volume: CueVolume) -> Pair {
+        let pair = Pair(voice: voice, start: sound(voice.soundName(.start)), stop: sound(voice.soundName(.stop)))
+        pair.setVolume(volume)
+        return pair
     }
 
     /// Nil, logged, for a sound the bundle lacks: the cue stays silent and dictation goes on.

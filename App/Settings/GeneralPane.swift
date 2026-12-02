@@ -35,6 +35,9 @@ final class GeneralModel {
         var showsMenuBarIcon: Setting<Bool>
         var soundCues: Setting<Bool>
         var cueVoice: Setting<CueVoice>
+        var cueVolume: Setting<CueVolume>
+        /// Plays the start cue, so the owner hears a new voice or volume.
+        var previewCue: @MainActor () -> Void
         var indicatorAnchor: Setting<IndicatorAnchor>
         var indicatorVisibility: Setting<IndicatorVisibility>
         /// Nil in a Debug build, which has no updater.
@@ -50,13 +53,9 @@ final class GeneralModel {
                     read: { DockAndMenuBar.shared.presence.showsMenuBarIcon },
                     write: { DockAndMenuBar.shared.setShowsMenuBarIcon($0) }),
                 soundCues: Setting(read: { AppDefaults.areSoundCuesOn }, write: { AppDefaults.areSoundCuesOn = $0 }),
-                // A new voice plays its start cue once, so the owner hears the choice.
-                cueVoice: Setting(
-                    read: { cues.voice },
-                    write: {
-                        cues.voice = $0
-                        cues.play(.start)
-                    }),
+                cueVoice: Setting(read: { cues.voice }, write: { cues.voice = $0 }),
+                cueVolume: Setting(read: { cues.volume }, write: { cues.volume = $0 }),
+                previewCue: { cues.play(.start) },
                 indicatorAnchor: Setting(read: { indicator.anchor }, write: { indicator.anchor = $0 }),
                 indicatorVisibility: Setting(read: { indicator.visibility }, write: { indicator.visibility = $0 }),
                 checksForUpdates: updater.map { updater in
@@ -85,8 +84,21 @@ final class GeneralModel {
         didSet { backing.soundCues.write(areSoundsOn) }
     }
 
+    /// A new voice plays its start cue once, so the owner hears the choice.
     var cueVoice: CueVoice {
-        didSet { backing.cueVoice.write(cueVoice) }
+        didSet {
+            backing.cueVoice.write(cueVoice)
+            backing.previewCue()
+        }
+    }
+
+    /// In decibels, as the slider moves (`CueVolume.range`).
+    var cueVolume: Double {
+        didSet { backing.cueVolume.write(CueVolume(decibels: cueVolume)) }
+    }
+
+    func previewCue() {
+        backing.previewCue()
     }
 
     /// Read from the indicator each time, not kept here: a drop of the pill changes it too, and the indicator's
@@ -122,6 +134,7 @@ final class GeneralModel {
         showsMenuBarIcon = backing.showsMenuBarIcon.read()
         areSoundsOn = backing.soundCues.read()
         cueVoice = backing.cueVoice.read()
+        cueVolume = backing.cueVolume.read().decibels
         indicatorVisibility = backing.indicatorVisibility.read()
         checksForUpdates = backing.checksForUpdates?.read() ?? false
     }
@@ -142,7 +155,8 @@ final class GeneralModel {
         GeneralModel(
             backing: Backing(
                 loginItem: loginItem, showsInDock: .fixed(showsInDock), showsMenuBarIcon: .fixed(true),
-                soundCues: .fixed(true), cueVoice: .fixed(.nylon), indicatorAnchor: indicatorAnchor,
+                soundCues: .fixed(true), cueVoice: .fixed(.nylon), cueVolume: .fixed(.standard), previewCue: {},
+                indicatorAnchor: indicatorAnchor,
                 indicatorVisibility: .fixed(.whileDictating), checksForUpdates: .fixed(true)))
     }
 }
@@ -161,6 +175,18 @@ private struct GeneralPane: View {
                     title: "Play sounds", subtitle: "When a dictation starts and stops.", isOn: $model.areSoundsOn)
                 Picker("Sound", selection: $model.cueVoice) {
                     ForEach(CueVoice.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .disabled(!model.areSoundsOn)
+                // Speaker symbols at the ends and no number, as the volume sliders in System Settings.
+                Slider(value: $model.cueVolume, in: CueVolume.range) {
+                    Text("Volume")
+                } minimumValueLabel: {
+                    Image(systemName: "speaker.fill").accessibilityHidden(true)
+                } maximumValueLabel: {
+                    Image(systemName: "speaker.wave.3.fill").accessibilityHidden(true)
+                } onEditingChanged: { isEditing in
+                    // On the release, not at each step of a drag.
+                    if !isEditing { model.previewCue() }
                 }
                 .disabled(!model.areSoundsOn)
             }

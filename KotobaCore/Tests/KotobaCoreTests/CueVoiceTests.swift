@@ -27,3 +27,19 @@ struct CueVoiceTests {
             ])
     }
 }
+
+struct CueVolumeTests {
+    @Test func theStandardVolumeIsEightDecibelsBelowTheSounds() {
+        #expect(CueVolume.standard.decibels == -8)
+    }
+
+    @Test(arguments: [(-60.0, -30.0), (6, 0), (-12, -12)])
+    func aVolumeStaysInItsRange(_ asked: Double, _ kept: Double) {
+        #expect(CueVolume(decibels: asked).decibels == kept)
+    }
+
+    @Test(arguments: [(0.0, 1.0), (-6.0206, 0.5), (-20, 0.1)])
+    func theGainFollowsTheDecibels(_ decibels: Double, _ gain: Float) {
+        #expect(abs(CueVolume(decibels: decibels).gain - gain) < 0.0001)
+    }
+}

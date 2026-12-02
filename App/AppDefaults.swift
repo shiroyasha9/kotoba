@@ -7,6 +7,7 @@ enum AppDefaults {
     enum Key: String {
         case soundCues
         case cueVoice = "sound.cueVoice"
+        case cueVolume = "sound.cueVolume"
         /// The name from before push to talk had its own chord, so an update keeps the owner's chord.
         case handsFreeChord = "hotkey.dictationChord"
         /// Unset while push to talk uses the hands-free chord.
@@ -36,6 +37,8 @@ enum AppDefaults {
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
             Key.soundCues.rawValue: true,
+            // For an update too (owner, 2026-12-02): no one had a volume to keep, and the old level was loud.
+            Key.cueVolume.rawValue: CueVolume.standard.decibels,
             Key.submitPhrase.rawValue: true,
             Key.learnsFromEdits.rawValue: true,
             // On for an update too (docs/research/ui-redesign.md, "Microphone"): a Bluetooth default gives way to the
@@ -57,6 +60,12 @@ enum AppDefaults {
     static var cueVoice: CueVoice {
         get { CueVoice(storedValue: UserDefaults.standard.string(forKey: Key.cueVoice.rawValue)) }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Key.cueVoice.rawValue) }
+    }
+
+    /// How loud the cues play (`SoundCues`, which saves it).
+    static var cueVolume: CueVolume {
+        get { CueVolume(decibels: UserDefaults.standard.double(forKey: Key.cueVolume.rawValue)) }
+        set { UserDefaults.standard.set(newValue.decibels, forKey: Key.cueVolume.rawValue) }
     }
 
     /// "press enter" or "press return" as the last words sends Return after the paste. On by default.
