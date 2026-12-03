@@ -1,7 +1,7 @@
 import Sparkle
 
-/// Sparkle 2 (docs/release.md): reads the appcast once a day while automatic checks are on, and on "Check for
-/// Updates…". Started at launch so a check that comes due starts on time; it does no other work at idle.
+/// Sparkle 2 (docs/release.md): reads the appcast at each launch and once a day while automatic checks are on, and on
+/// "Check for Updates…". Started at launch so a check that comes due starts on time; it does no other work at idle.
 @MainActor
 final class Updater: NSObject {
     /// The updater for the release install. A development build (`make build`, `Install`) gets none: it is never
@@ -10,8 +10,9 @@ final class Updater: NSObject {
         Install.isRelease ? Updater() : nil
     }
 
-    /// A scheduled check found an update. kotoba is not the active app, so Sparkle's alert opens behind other windows;
-    /// the menu bar icon shows a dot and the menu offers "Install Update…" until the user looks at the alert.
+    /// A launch or daily check found an update. Sparkle brings its alert to the front when the feed answers within 3 s
+    /// of launch; later it waits until kotoba is active (in the Dock) or opens it behind other windows (menu bar only).
+    /// Until the user looks at the alert, the menu bar icon shows a dot and the menu offers "Install Update…".
     private(set) var hasWaitingUpdate = false {
         didSet {
             if hasWaitingUpdate != oldValue { onWaitingUpdateChange?() }
@@ -26,7 +27,10 @@ final class Updater: NSObject {
 
     private override init() {
         super.init()
-        _ = controller
+        // Sparkle supports this call only right after the updater starts and only while automatic checks are on.
+        if checksAutomatically {
+            controller.updater.checkForUpdatesInBackground()
+        }
     }
 
     /// False while Sparkle reads the feed or downloads an update in the background; the menu item is disabled then.

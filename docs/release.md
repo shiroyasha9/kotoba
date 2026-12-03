@@ -1,9 +1,9 @@
 # Cutting a release
 
 kotoba updates itself with Sparkle 2. The app reads the feed in `SUFeedURL`
-(`https://github.com/shiroyasha9/kotoba/releases/latest/download/appcast.xml`) once a day while "Check for updates
-automatically" is on (Settings, General), and when you click "Check for Updates…" in the menu. Sparkle installs an
-update only when its EdDSA signature matches `SUPublicEDKey` in `project.yml`.
+(`https://github.com/shiroyasha9/kotoba/releases/latest/download/appcast.xml`) at each launch and once a day while
+"Check for updates automatically" is on (Settings, General), and when you click "Check for Updates…" in the menu.
+Sparkle installs an update only when its EdDSA signature matches `SUPublicEDKey` in `project.yml`.
 
 ## Once per machine
 

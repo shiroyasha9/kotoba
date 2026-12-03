@@ -147,7 +147,7 @@ kotoba updates itself with [Sparkle](https://sparkle-project.org).
 - Audio goes only to the speech service you choose, with your own key. There is no kotoba server and no account.
 - On OpenRouter, kotoba asks for endpoints that keep no data (`provider.zdr`) for MAI-Transcribe-2 and for every cleanup and Rewrite model. Grok has no such endpoint, and kotoba tells you when you pick it.
 - API keys stay in the macOS Keychain. Transcripts, audio and your dictionary stay in `~/Library/Application Support/kotoba/`.
-- kotoba sends no analytics and no crash reports. Its only other request is Sparkle's daily update check, which you can turn off.
+- kotoba sends no analytics and no crash reports. Its only other request is Sparkle's update check, each time kotoba opens and once a day while it runs, which you can turn off.
 - To learn from your edits, kotoba reads the field you pasted into for a short time after the paste. It never reads password fields, and it keeps only the words it learns.
 
 ## How it behaves

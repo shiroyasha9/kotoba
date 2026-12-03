@@ -89,7 +89,8 @@ targets:
         LSEnvironment:
           MallocSpaceEfficient: "1"
         # Sparkle (docs/release.md). The private key for this public key is in the owner's login Keychain,
-        # account "kotoba". Checks run once a day (Sparkle's default); General settings turns them off.
+        # account "kotoba". Checks run at each launch (App/Updater.swift) and once a day (Sparkle's default); General
+        # settings turns them off.
         SUFeedURL: https://github.com/shiroyasha9/kotoba/releases/latest/download/appcast.xml
         SUPublicEDKey: 5+WnPWDrVij+klCwXcC2yRKjFuGNSOigdRUu8T1BDvc=
         SUEnableAutomaticChecks: true
