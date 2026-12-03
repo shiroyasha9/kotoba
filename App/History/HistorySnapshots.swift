@@ -24,17 +24,17 @@ extension Pane {
 
 @MainActor
 extension Pane {
-    /// History in the whole window at the smallest and the widest size (the default is `window-history-framed`): its
+    /// History in the whole window at the smallest and the widest size (the default is `window-history`): its
     /// cards and rows in the page column, the selection from card edge to card edge, the scroll bar at the window's
     /// edge (docs/research/history-width.md).
     static func historyWidthSnapshots() -> [Snapshot] {
         let sizes: [(String, NSSize)] = [
             ("small", NSSize(width: PageMetrics.minimumWindowSize.width, height: 532)),
-            ("wide", NSSize(width: PageMetrics.maximumWindowWidth, height: PageMetrics.defaultWindowSize.height)),
+            ("wide", NSSize(width: MainWindow.wideSnapshotWidth, height: PageMetrics.defaultWindowSize.height)),
         ]
         return sizes.map { suffix, size in
             MainWindow.windowSnapshot(
-                of: samplePanes(), selecting: .history, named: "window-history-\(suffix)", size: size, isFramed: true)
+                of: samplePanes(), selecting: .history, named: "window-history-\(suffix)", size: size)
         }
     }
 }
@@ -121,8 +121,7 @@ extension Pane {
                 let history = ArrivingHistory(arrival)
                 let model = HistoryModel(source: history.source, audio: .sample())
                 let panes: [Pane] = [.home(.sample), .history(model)]
-                let window = MainWindow.window(
-                    showing: MainView(panes: panes, selection: Selection(panes: panes, showing: .history)))
+                let window = MainWindow.window(panes: panes, selection: Selection(panes: panes, showing: .history))
                 window.setContentSize(PageMetrics.defaultWindowSize)
                 // The page is on screen with what it shows first: its first read waits, or it came back empty or failed.
                 ArrivingHistory.wait { history.isWaiting || model.isLoaded }

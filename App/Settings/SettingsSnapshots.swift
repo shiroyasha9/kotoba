@@ -6,24 +6,19 @@ import KotobaStorage
 /// the owner's files, Keychain or devices.
 @MainActor
 extension Pane {
-    /// The whole main window: Home, History, and each settings pane, the Dictionary pane also with suggestions. Home,
-    /// History and Activity framed too: the title bar keeps one height on every page. History with its first row
-    /// selected, also with its audio playing.
+    /// The whole main window, title bar and toolbar included: Home, History, and each settings pane, the Dictionary
+    /// pane also with suggestions (its search, Import and + in the toolbar). History with its first row selected, also
+    /// with its audio playing.
     static func windowSnapshots() -> [Snapshot] {
         [
             windowSnapshot(selecting: .home, named: "window-home"),
-            windowSnapshot(selecting: .home, named: "window-home-framed", isFramed: true),
             windowSnapshot(selecting: .history, named: "window-history"),
-            windowSnapshot(selecting: .history, named: "window-history-framed", isFramed: true),
-            windowSnapshot(selecting: .history, isPlaying: true, named: "window-history-playing", isFramed: true),
+            windowSnapshot(selecting: .history, isPlaying: true, named: "window-history-playing"),
             windowSnapshot(selecting: .activity, named: "window-activity"),
-            windowSnapshot(selecting: .activity, named: "window-activity-framed", isFramed: true),
             windowSnapshot(selecting: .shortcuts, named: "window-shortcuts"),
             windowSnapshot(selecting: .general, named: "window-general"),
             windowSnapshot(selecting: .speech, named: "window-speech"),
             windowSnapshot(selecting: .dictionary, named: "window-dictionary"),
-            // Framed: its search, Import and + in the window toolbar.
-            windowSnapshot(selecting: .dictionary, named: "window-dictionary-framed", isFramed: true),
             windowSnapshot(
                 suggestions: sampleSuggestions, selecting: .dictionary, named: "window-dictionary-suggestions"),
             windowSnapshot(selecting: .modes, named: "window-modes"),
@@ -98,12 +93,10 @@ extension Pane {
         suggestions: [DictionarySuggestion] = [],
         selecting id: PaneID,
         isPlaying: Bool = false,
-        named name: String,
-        isFramed: Bool = false
+        named name: String
     ) -> Snapshot {
         MainWindow.windowSnapshot(
-            of: samplePanes(suggestions: suggestions, isPlaying: isPlaying), selecting: id,
-            named: name, isFramed: isFramed)
+            of: samplePanes(suggestions: suggestions, isPlaying: isPlaying), selecting: id, named: name)
     }
 
     /// The README's and the site's window images (`make readme-images`, `Showcase`): the whole window as the release
@@ -149,7 +142,7 @@ extension Pane {
     /// Each pane with an empty state, on a new install, at the default size and wide: the state sits in the centre of
     /// the space it gets.
     static func emptyWindowSnapshots() -> [Snapshot] {
-        let wide = NSSize(width: PageMetrics.maximumWindowWidth, height: 900)
+        let wide = NSSize(width: MainWindow.wideSnapshotWidth, height: 900)
         let ids: [PaneID] = [.home, .history, .activity, .dictionary]
         return ids.flatMap { id in
             [("", PageMetrics.defaultWindowSize), ("-wide", wide)].map { suffix, size in
@@ -199,7 +192,7 @@ extension Pane {
             autoreleasepool {
                 let panes = samplePanes()
                 let selection = Selection(panes: panes, showing: .home)
-                let window = MainWindow.window(showing: MainView(panes: panes, selection: selection))
+                let window = MainWindow.window(panes: panes, selection: selection)
                 window.setContentSize(PageMetrics.defaultWindowSize)
                 for id in PaneID.allCases {
                     selection.id = id

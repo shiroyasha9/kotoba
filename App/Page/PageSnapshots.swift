@@ -78,7 +78,7 @@ private var pageList: Snapshot {
 /// A list page in the real window, title bar included: the title bar over the list.
 private var framedList: Snapshot {
     let panes = [Pane.home(.sample), Pane(id: .history) { AnyView(ListSample()) }]
-    return MainWindow.windowSnapshot(of: panes, selecting: .history, named: "page-list-framed", isFramed: true)
+    return MainWindow.windowSnapshot(of: panes, selecting: .history, named: "page-list-framed")
 }
 
 /// A list page whose pinned groups are taller than `PageMetrics.pinnedMaxHeight`, in the smallest window: they scroll,

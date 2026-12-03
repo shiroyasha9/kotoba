@@ -4,7 +4,7 @@ Status: research and design, 2026-10-16 14:20-14:50 IST. Agent `dock-app`. No co
 
 Owner decision (2026-10-16): kotoba becomes a Dock app. General settings get "Show in Dock" (default on). The menu bar icon stays, with its own show or hide setting.
 
-Built 2026-10-16 15:00-15:30 IST on branch `dock-app` (agent `dockapp`), on top of the one main window (c605284). The owner's answers to the open questions changed items 4, 8 and 10 and added the Dev icon; see "Owner decisions" and "As built" at the end. Where this text and those sections differ, the sections win.
+Built 2026-10-16 15:00-15:30 IST on branch `dock-app` (agent `dockapp`), on top of the one main window (c605284). The owner's answers to the open questions changed items 4, 8 and 10 and added the Dev icon; see "Owner decisions" and "As built" at the end. Where this text and those sections differ, the sections win. On 2026-12-03 the owner reversed items 1 and 2: kotoba no longer has `LSUIElement` (see "No LSUIElement" at the end).
 
 ## Recommendation
 
@@ -185,3 +185,14 @@ New story 35a:
 - The launch's main window opens after the dictionary is read, so it has its Dictionary pane.
 - Measured (kotoba Dev, `<runbooks>/2026-10-16-kotoba-dock-app/measure/`, launched as a login item): idle footprint 30 s after launch, medians of 3, main 25.91 MiB, Dock on 24.55 MiB, Dock off 24.53 MiB: no measurable change (spread 1.6 MiB). `DockAndMenuBar.start()` 1.1 ms with Dock on, 0.4 ms off; `applicationDidFinishLaunching` 84-94 ms warm in both. Not measured: the main window that a launch by the owner now opens (a SwiftUI window adds about 15 MB that stays after close, docs/spec.md).
 - `open -g -j` does not make an agent app hidden (`NSApp.isHidden` stays false), so kotoba cannot tell such a launch from a user launch.
+
+## No LSUIElement (owner, 2026-12-03)
+
+kotoba starts as a Dock app: the Info.plist has no `LSUIElement`. This reverses items 1 and 2 of the recommendation.
+
+- **Why:** macOS never activates an agent app at launch. Measured with small test apps: an `LSUIElement` app's `NSApp.activate()` is refused in `willFinishLaunching`, at once in `didFinishLaunching` and 0.2 s later, also when an active app launches it with `NSWorkspace.OpenConfiguration.activates = true`, as Finder or Spotlight do. Only the deprecated `activate(ignoringOtherApps: true)` worked. An app without `LSUIElement` is active from `willFinishLaunching`. So kotoba's launch window opened without focus (`WindowFront.show` orders it in with `orderFrontRegardless`), and the keys typed after a launch went to the app in front before it.
+- **The bug it fixes:** a SwiftUI sidebar `List` with sections, laid out in a window that has never been key, puts its first row 10 pt lower (62 pt from the window's top, not 52 pt). The first time the window becomes key, the rows move up and stay there: the owner saw the sidebar jump at the first click. A window that is key as it appears never has the lower layout. The same happens with an AppKit `NSSplitViewController` sidebar.
+- **Cost:** with "Show in Dock" off, a launch that opens no window (at login) shows the Dock icon for about 100 ms before `DockAndMenuBar.start(_:)` leaves the Dock (item 2's flicker). A launch by the owner opens a window and counts as a window request (`AppPresence.launched(_:)`), so the icon stays. Memory: kotoba Dev (ad-hoc signed Debug build, macOS 27.2), idle footprint 30 s after launch, with the window made active in both: 22.46 and 22.46 MB as a Dock app, 22.33 and 22.23 MB as an agent, so about +0.2 MB. Without that activation the agent's window never had focus and used 21.0 MB; the extra 1-2 MB is the focused window, which the agent's window also gets at the owner's first click.
+- **Not known yet:** whether a login-item launch makes kotoba the active app, so the first keys after login go to it while it shows no window. The owner trial checks it; if so, a login launch gives the activation back.
+- **Other option, not taken:** keep `LSUIElement` and call `NSApp.activate(ignoringOtherApps: true)` for the launch window. It works on macOS 27 but is deprecated since macOS 14, and the jump would come back without warning if macOS starts to ignore it.
+

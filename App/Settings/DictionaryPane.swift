@@ -48,14 +48,7 @@ private struct DictionaryPane: View {
         }
         // In the window toolbar, always in view however long the list is, as Passwords' search and + (owner QA 1, Q12).
         .pageSearch(text: $search, prompt: "Search words")
-        .pageToolbar {
-            if model.isWisprInstalled {
-                Button("Import from Wispr Flow…", systemImage: "square.and.arrow.down") { model.previewWisprImport() }
-                    .disabled(model.wisprImport != nil)
-            }
-            Button("Add Word…", systemImage: "plus", action: add)
-                .help("Add a word or a replacement")
-        }
+        .pageToolbar(toolbarButtons)
         .task { await model.checkWisprInstalled() }
         .wisprImportAlert(model)
         .sheet(item: $editing) { editing in
@@ -65,6 +58,20 @@ private struct DictionaryPane: View {
                 if editing.row == nil { search = "" }
             }
         }
+    }
+
+    private var toolbarButtons: [PageToolbar.Button] {
+        var buttons: [PageToolbar.Button] = []
+        if model.isWisprInstalled {
+            buttons.append(
+                PageToolbar.Button(
+                    "Import from Wispr Flow…", systemImage: "square.and.arrow.down",
+                    isDisabled: model.wisprImport != nil
+                ) { model.previewWisprImport() })
+        }
+        buttons.append(
+            PageToolbar.Button("Add Word…", systemImage: "plus", help: "Add a word or a replacement", action: add))
+        return buttons
     }
 
     private var words: some View {

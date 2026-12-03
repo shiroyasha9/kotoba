@@ -26,16 +26,11 @@ enum PageMetrics {
 
     /// The smallest window: the sidebar and a page column with its form inset. The height is the area under the
     /// toolbar (the content's minimum height), so the smallest window's frame is the toolbar's 52 pt taller: 532 pt
-    /// (measured 2026-10-25). `defaultWindowSize` is the whole content, toolbar included. A framed snapshot asked for
+    /// (measured 2026-10-25). `defaultWindowSize` is the whole content, toolbar included. A window snapshot asked for
     /// this size fails its fit check for that reason; nothing in the window is cut off.
     static let minimumWindowSize = CGSize(width: 720, height: 480)
 
-    /// The widest window: the sidebar and a detail column one and a half columns wide, so the page column fills at
-    /// least two thirds of it and never floats in blank space (review-window.md T9: at 1,440 pt a 520 pt column left
-    /// 388 pt blank on each side). The height stays free.
-    static let maximumWindowWidth = sidebarWidth + columnWidth * 3 / 2
-
-    /// The sidebar's width, as System Settings' and CodeEdit's (`navigationSplitViewColumnWidth(215)`, research R9).
+    /// The sidebar's width, as System Settings' and CodeEdit's (215 pt, research R9).
     static let sidebarWidth: CGFloat = 215
 
     /// A page's sheet ("Advanced…"): the page column's width; as tall as its content, from half the smallest window's

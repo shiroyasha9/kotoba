@@ -66,12 +66,6 @@ extension PaneID {
     }
 }
 
-extension EnvironmentValues {
-    /// Goes up by one each time the owner chooses Edit > Find… in the main window. A pane with a search field focuses
-    /// it on each change.
-    @Entry var findRequests = 0
-}
-
 /// The main window: Home, History, Activity and the settings in one sidebar. Built when the owner opens it and
 /// released when they close it, with every pane model; while it is closed it costs nothing but SwiftUI's loaded
 /// runtime. SwiftUI is used only for on-demand windows (docs/spec.md, Platform and UI).
@@ -88,6 +82,8 @@ final class MainWindow: NSObject, NSWindowDelegate, NSMenuItemValidation {
     /// The pane the open window shows; nil while it is closed.
     var shownPane: PaneID? { selection?.pane.current }
 
+    private var content: MainContent? { window?.contentViewController as? MainContent }
+
     /// Shows the window, building it with `panes` when it is not open. `id` picks the pane to show; nil keeps the
     /// pane already shown, or opens at the pane the window showed last (Home the first time).
     func show(_ panes: @autoclosure () -> [Pane], selecting id: Pane.ID? = nil) {
@@ -100,17 +96,17 @@ final class MainWindow: NSObject, NSWindowDelegate, NSMenuItemValidation {
         WindowFront.show(window)
     }
 
-    /// Edit > Find… (⌘F): no view in the window answers it, so AppKit sends it to the window's delegate. SwiftUI's
-    /// toolbar search field does not take it on its own.
+    /// Edit > Find… (⌘F): no view in the window answers it, so AppKit sends it to the window's delegate. The cursor
+    /// goes into the page's search field.
     @objc func performTextFinderAction(_ sender: Any?) {
-        selection?.findRequests += 1
+        content?.toolbar.focusSearch()
     }
 
-    /// Find is on only in a pane with a search field, and off while a sheet is open: AppKit also sends the sheet's
+    /// Find is on only in a page with a search field, and off while a sheet is open: AppKit also sends the sheet's
     /// actions to this window when no view in the sheet answers them, and the field is behind the sheet.
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         guard menuItem.action == #selector(performTextFinderAction(_:)) else { return true }
-        return shownPane?.hasSearch == true && window?.attachedSheet == nil
+        return content?.toolbar.hasSearch == true && window?.attachedSheet == nil
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -122,16 +118,30 @@ final class MainWindow: NSObject, NSWindowDelegate, NSMenuItemValidation {
         onClose()
     }
 
+    // In full screen AppKit draws the title bar's background itself: with a transparent title bar it laid the sidebar's
+    // part of it over the top of the sidebar, a band that hid the top of the divider (owner, 2026-12-03). The title bar
+    // is transparent only in a window.
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        window?.titlebarAppearsTransparent = false
+    }
+
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) {
+        window.titlebarAppearsTransparent = true
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        window?.titlebarAppearsTransparent = true
+    }
+
     private func makeWindow(panes: [Pane], showing id: Pane.ID?) -> NSWindow {
         let selection = Selection(panes: panes, showing: id, last: AppDefaults.lastPane)
         self.selection = selection
-        let window = Self.window(
-            showing: MainView(panes: panes, selection: selection) { [weak self] pane in
-                // The window title follows the pane, as in System Settings (`window(showing:)` names the first); the
-                // next window opens at it.
-                self?.window?.title = pane.title
-                AppDefaults.lastPane = pane
-            })
+        let window = Self.window(panes: panes, selection: selection) { [weak self] pane in
+            // The window title follows the pane, as in System Settings (`window(panes:selection:)` names the first);
+            // the next window opens at it.
+            self?.window?.title = pane.title
+            AppDefaults.lastPane = pane
+        }
         window.delegate = self
         // The size and place the owner left it at; centred at the default size the first time.
         if !window.setFrameUsingName(Self.frameName) {
@@ -142,22 +152,77 @@ final class MainWindow: NSObject, NSWindowDelegate, NSMenuItemValidation {
         return window
     }
 
-    /// The window and its content, toolbar included; the snapshot run draws the same window. Titled with the page it
-    /// opens on: the view's first `onShow` runs inside `NSWindow`'s init, before the caller holds the window to name it,
-    /// and the hosting controller does not take `navigationTitle` as the window title (owner QA 2, R6: every window
-    /// after the first opened titled with the app's name).
-    static func window(showing view: MainView) -> NSWindow {
-        window(showing: view, root: view)
+    /// The window, as Notes builds it: AppKit's sidebar split view and toolbar, with the sidebar list and the page as
+    /// SwiftUI views (`MainContent`). A SwiftUI `NavigationSplitView` in the window drew the sidebar without the
+    /// toolbar's tracking separator: in full screen the toolbar was a band of its own above the sidebar, and the
+    /// sidebar's divider began under it (owner, 2026-12-03). The snapshot run draws the same window. Titled with the
+    /// page it opens on (owner QA 2, R6: every window after the first opened titled with the app's name).
+    static func window(
+        panes: [Pane], selection: Selection, identity: AppIdentity = .running,
+        scrollIndicators: ScrollIndicatorVisibility = .automatic, onShow: @escaping (PaneID) -> Void = { _ in }
+    ) -> NSWindow {
+        let content = MainContent(
+            panes: panes, selection: selection, identity: identity, scrollIndicators: scrollIndicators, onShow: onShow)
+        let window = NSWindow(contentViewController: content)
+        window.title = selection.pane.current.title
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        content.toolbar.attach(to: window)
+        // In a window the page runs up under the toolbar, as in Notes: an opaque title bar drew a band over every page
+        // (owner, 2026-12-02). Full screen turns it opaque (`windowWillEnterFullScreen`).
+        window.titlebarAppearsTransparent = true
+        window.isReleasedWhenClosed = false
+        // No maximum, as Notes: full screen fills the screen (owner, 2026-12-03). The minimum is the area under the
+        // toolbar, so the title bar's height goes on top.
+        let titleBar = window.frame.height - window.contentLayoutRect.height
+        window.contentMinSize = NSSize(
+            width: PageMetrics.minimumWindowSize.width, height: PageMetrics.minimumWindowSize.height + titleBar)
+        return window
+    }
+}
+
+/// The window's content: AppKit's split view, with the sidebar list and the shown page, each a SwiftUI view, and the
+/// window's toolbar (`MainToolbar`), kept here because `NSToolbar` holds its delegate weakly.
+@MainActor
+final class MainContent: NSSplitViewController {
+    let toolbar = MainToolbar()
+
+    init(
+        panes: [Pane], selection: Selection, identity: AppIdentity, scrollIndicators: ScrollIndicatorVisibility,
+        onShow: @escaping (PaneID) -> Void
+    ) {
+        super.init(nibName: nil, bundle: nil)
+        let order = PaneID.allCases
+        let panes = panes.sorted { order.firstIndex(of: $0.id) ?? 0 < order.firstIndex(of: $1.id) ?? 0 }
+        let sidebar = NSSplitViewItem(
+            sidebarWithViewController: Self.host(
+                MainSidebar(panes: panes, selection: selection, identity: identity).scrollIndicators(scrollIndicators)))
+        sidebar.minimumThickness = PageMetrics.sidebarWidth
+        sidebar.maximumThickness = PageMetrics.sidebarWidth
+        addSplitViewItem(sidebar)
+        // The page's minimum is the window's, not its content's: a page's side margins follow its last width, so its
+        // own minimum grew with the window, and the window coming out of full screen was narrower than it, which
+        // collapsed the sidebar (owner, 2026-12-03).
+        addSplitViewItem(
+            NSSplitViewItem(
+                viewController: Self.host(
+                    MainPage(panes: panes, selection: selection, toolbar: toolbar.page, onShow: onShow)
+                        .scrollIndicators(scrollIndicators)
+                        .frame(
+                            minWidth: PageMetrics.minimumWindowSize.width - PageMetrics.sidebarWidth,
+                            maxWidth: .infinity))))
     }
 
-    /// The window with `root`, `view` with modifiers, as content (the showcase hides the scroll bars).
-    static func window(showing view: MainView, root: some View) -> NSWindow {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: root))
-        window.title = view.selection.pane.current.title
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-        window.toolbarStyle = .unified
-        window.isReleasedWhenClosed = false
-        return window
+    /// The view's minimum size only: the window takes any size above it. The default also gave the window the
+    /// content's ideal and maximum size, and a page with nothing in it shrank the window to its sidebar.
+    private static func host(_ view: some View) -> NSViewController {
+        let controller = NSHostingController(rootView: view)
+        controller.sizingOptions = .minSize
+        return controller
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("not used")
     }
 }
 
@@ -166,8 +231,6 @@ final class MainWindow: NSObject, NSWindowDelegate, NSMenuItemValidation {
 @Observable
 final class Selection {
     var pane: PaneSelection<PaneID>
-    /// Edit > Find… requests; the shown pane gets them as `findRequests`.
-    var findRequests = 0
 
     /// Shows `id`, else `last`, else Home; a pane missing from `panes` is skipped.
     init(panes: [Pane], showing id: PaneID?, last: PaneID? = nil) {
@@ -182,77 +245,35 @@ final class Selection {
     }
 }
 
-struct MainView: View {
+/// The sidebar: the app's name, then the pages and the settings.
+private struct MainSidebar: View {
     let panes: [Pane]
     @Bindable var selection: Selection
     /// The name and icon at the top of the sidebar.
     let identity: AppIdentity
-    /// Gets each pane the window shows.
-    let onShow: (PaneID) -> Void
-
-    init(
-        panes: [Pane], selection: Selection, identity: AppIdentity = .running,
-        onShow: @escaping (PaneID) -> Void = { _ in }
-    ) {
-        let order = PaneID.allCases
-        self.panes = panes.sorted { order.firstIndex(of: $0.id) ?? 0 < order.firstIndex(of: $1.id) ?? 0 }
-        self.selection = selection
-        self.identity = identity
-        self.onShow = onShow
-    }
-
-    private var shown: Pane? {
-        panes.first { $0.id == selection.pane.current }
-    }
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $selection.id) {
-                // The app's name at the top of the sidebar on every page (owner, 2026-10-25: the window looked like
-                // another System Settings pane). A row that cannot be selected, so it takes the list's own insets and
-                // its icon sits in the tiles' column; the traffic lights keep the title bar above it.
-                Label {
-                    // Bold, as a title: the sidebar list sets its own size on row text, so only the weight is set.
-                    Text(identity.name)
-                        .fontWeight(.bold)
-                } icon: {
-                    SidebarAppIcon(icon: identity.icon)
-                }
-                .selectionDisabled()
-                .accessibilityAddTraits(.isHeader)
-                Section {
-                    rows(panes.filter { !$0.id.isSetting })
-                }
-                Section("Settings") {
-                    rows(panes.filter(\.id.isSetting))
-                }
+        List(selection: $selection.id) {
+            // The app's name at the top of the sidebar on every page (owner, 2026-10-25: the window looked like
+            // another System Settings pane). A row that cannot be selected, so it takes the list's own insets and its
+            // icon sits in the tiles' column; the traffic lights and the sidebar button keep the title bar above it.
+            Label {
+                // Bold, as a title: the sidebar list sets its own size on row text, so only the weight is set.
+                Text(identity.name)
+                    .fontWeight(.bold)
+            } icon: {
+                SidebarAppIcon(icon: identity.icon)
             }
-            .navigationSplitViewColumnWidth(PageMetrics.sidebarWidth)
-        } detail: {
-            if let pane = shown {
-                pane.content()
-                    .navigationTitle(pane.title)
-                    .environment(\.findRequests, selection.findRequests)
-                    // A pane opens another one (Home's "Show All"); the selection lives in the window.
-                    .environment(\.openPane, OpenPaneAction { selection.id = $0 })
+            .selectionDisabled()
+            .accessibilityAddTraits(.isHeader)
+            Section {
+                rows(panes.filter { !$0.id.isSetting })
+            }
+            Section("Settings") {
+                rows(panes.filter(\.id.isSetting))
             }
         }
-        // No sidebar toggle, as System Settings. On the split view, not on the sidebar list: there it made the split
-        // view ignore `navigationSplitViewColumnWidth` (the sidebar was 144 pt, not the width asked; sidebar-spike,
-        // 2026-10-24).
-        .toolbar(removing: .sidebarToggle)
-        // The window toolbar on every page, as System Settings', so a page with toolbar items (`pageSearch`,
-        // `pageToolbar`; owner QA 1, Q12) does not change the title bar's height: without an item SwiftUI drops the
-        // toolbar, and the title bar shrinks from 52 to 32 pt. A flexible spacer is an item that draws nothing.
-        .toolbar { ToolbarSpacer(.flexible) }
-        // A wider window would leave the page column floating in blank space (`PageMetrics.maximumWindowWidth`).
-        .frame(
-            minWidth: PageMetrics.minimumWindowSize.width, maxWidth: PageMetrics.maximumWindowWidth,
-            minHeight: PageMetrics.minimumWindowSize.height
-        )
-        .onChange(of: shown?.id, initial: true) { _, id in
-            if let id { onShow(id) }
-        }
+        .listStyle(.sidebar)
     }
 
     private func rows(_ panes: [Pane]) -> some View {
@@ -263,6 +284,35 @@ struct MainView: View {
                 SidebarTile(systemImage: pane.id.systemImage, tint: pane.id.tint)
             }
             .badge(pane.badge())
+        }
+    }
+}
+
+/// The shown pane, with its controls in the window toolbar.
+private struct MainPage: View {
+    let panes: [Pane]
+    let selection: Selection
+    let toolbar: PageToolbar
+    /// Gets each pane the window shows.
+    let onShow: (PaneID) -> Void
+
+    private var shown: Pane? {
+        panes.first { $0.id == selection.pane.current }
+    }
+
+    var body: some View {
+        ZStack {
+            if let pane = shown {
+                pane.content()
+                    // A new pane each time, so its toolbar controls come and go with it.
+                    .id(pane.id)
+                    .environment(\.pageToolbar, toolbar)
+                    // A pane opens another one (Home's "Show All"); the selection lives in the window.
+                    .environment(\.openPane, OpenPaneAction { selection.id = $0 })
+            }
+        }
+        .onChange(of: shown?.id, initial: true) { _, id in
+            if let id { onShow(id) }
         }
     }
 }

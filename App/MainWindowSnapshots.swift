@@ -20,22 +20,15 @@ extension MainWindow {
         return snapshot
     }
 
-    /// The whole window content (sidebar and pane) at the default size, for `make snapshots`. It stops the run when
-    /// the content is taller or wider than the window: on 2026-10-15 a pane that grew past the window pushed the
-    /// sidebar rows above its top and the footer below its bottom, so the window looked empty. `isFramed` draws the
-    /// real window instead, title bar and toolbar included (a pane's toolbar buttons and search field).
+    /// The whole window (sidebar, pane, title bar and toolbar with the pane's search field and buttons) at the default
+    /// size, for `make snapshots`. It stops the run when the content is taller or wider than the window: on 2026-10-15
+    /// a pane that grew past the window pushed the sidebar rows above its top and the footer below its bottom, so the
+    /// window looked empty.
     static func windowSnapshot(
-        of panes: [Pane], selecting id: Pane.ID, named name: String, size: NSSize = PageMetrics.defaultWindowSize,
-        isFramed: Bool = false
+        of panes: [Pane], selecting id: Pane.ID, named name: String, size: NSSize = PageMetrics.defaultWindowSize
     ) -> Snapshot {
-        let selection = { Selection(panes: panes, showing: id) }
-        guard isFramed else {
-            return Snapshots.fixedWindow(
-                named: name, size: size, check: { overflow($0) ?? clipped(in: $0) },
-                { MainView(panes: panes, selection: selection()) })
-        }
-        return Snapshots.window(named: name, contentSize: size) {
-            window(showing: MainView(panes: panes, selection: selection()))
+        Snapshots.window(named: name, contentSize: size) {
+            window(panes: panes, selection: Selection(panes: panes, showing: id))
         } check: {
             overflow($0) ?? clipped(in: $0)
         }
@@ -46,8 +39,9 @@ extension MainWindow {
     /// bar is not in the image (an overlay scroll bar shows as the page appears).
     static func showcaseSnapshot(of panes: [Pane], selecting id: Pane.ID, named name: String) -> Snapshot {
         var snapshot = Snapshots.window(named: name, contentSize: PageMetrics.defaultWindowSize) {
-            let view = MainView(panes: panes, selection: Selection(panes: panes, showing: id), identity: .release)
-            return window(showing: view, root: view.scrollIndicators(.hidden))
+            window(
+                panes: panes, selection: Selection(panes: panes, showing: id), identity: .release,
+                scrollIndicators: .hidden)
         } check: {
             overflow($0)
         }
@@ -99,7 +93,7 @@ extension MainWindow {
         var chromes: [(PaneID, Chrome)] = []
         var snapshot = Snapshots.window(named: name, contentSize: PageMetrics.defaultWindowSize) {
             let selection = Selection(panes: panes, showing: path.first)
-            let window = window(showing: MainView(panes: panes, selection: selection))
+            let window = window(panes: panes, selection: selection)
             window.setContentSize(PageMetrics.defaultWindowSize)
             for id in path {
                 selection.id = id
@@ -165,39 +159,14 @@ private struct TileSheet: View {
 }
 
 extension MainWindow {
-    /// A frame saved before the window had a maximum width (0.4.6 kept one up to the screen's width) comes back at most
-    /// `PageMetrics.maximumWindowWidth` wide: AppKit restores the saved frame as it is, and the hosting controller's
-    /// maximum content size narrows it at the first layout, before the window shows (review-upgrade, 2026-10-25). The
-    /// run fails if a change loses that. No image.
-    static func frameChecks() -> [Snapshot] {
-        var width: CGFloat = 0
-        var snapshot = Snapshot(name: "window-wide-saved-frame") {
-            let panes = [Pane.home(.sample)]
-            let window = window(showing: MainView(panes: panes, selection: Selection(panes: panes, showing: .home)))
-            // A 0.4.6 frame 1,440 pt wide, as `setFrameUsingName` reads it from the saved string.
-            window.setFrame(from: "100 100 1440 800 0 0 1920 1080 ")
-            Snapshots.settle()
-            window.layoutIfNeeded()
-            width = window.contentLayoutRect.width
-            return NSView()
-        } check: { _ in
-            width > PageMetrics.maximumWindowWidth + 0.5
-                ? "a saved frame stays \(width) pt wide, more than the maximum \(PageMetrics.maximumWindowWidth) pt"
-                : nil
-        }
-        snapshot.hasImage = false
-        return [snapshot, titleCheck()]
-    }
-
     /// The window is titled with the page it opens on, also when it opens again after a close (owner QA 2, R6: it
     /// showed the app's name). History, not Home, so a title that only ever says Home fails too. No image.
-    private static func titleCheck() -> Snapshot {
+    static func titleChecks() -> [Snapshot] {
         var titles: [String] = []
         var snapshot = Snapshot(name: "window-title") {
             let panes = [Pane.home(.sample), Pane(id: .history) { AnyView(EmptyView()) }]
             for _ in 0..<2 {
-                let window = window(
-                    showing: MainView(panes: panes, selection: Selection(panes: panes, showing: .history)))
+                let window = window(panes: panes, selection: Selection(panes: panes, showing: .history))
                 Snapshots.settle()
                 titles.append(window.title)
                 window.close()
@@ -208,8 +177,12 @@ extension MainWindow {
                 ? nil : "the window opened titled \(titles), not “\(PaneID.history.title)” each time"
         }
         snapshot.hasImage = false
-        return snapshot
+        return [snapshot]
     }
+
+    /// A wide window for snapshots: 1,440 pt, the width a 0.4.6 window could take. The page column stays centred in the
+    /// detail column.
+    static let wideSnapshotWidth: CGFloat = 1_440
 }
 
 extension MainWindow {
@@ -222,7 +195,7 @@ extension MainWindow {
         ]
         return [
             switchSnapshot(of: panes, through: [.home, .dictionary, .home], named: "page-toolbar-switch"),
-            windowSnapshot(of: panes, selecting: .dictionary, named: "page-toolbar", isFramed: true),
+            windowSnapshot(of: panes, selecting: .dictionary, named: "page-toolbar"),
         ]
     }
 }
@@ -237,9 +210,9 @@ private struct ToolbarSample: View {
             }
         }
         .pageSearch(text: $search, prompt: "Search Words")
-        .pageToolbar {
-            Button("Import from Wispr Flow", systemImage: "square.and.arrow.down") {}
-            Button("Add Word", systemImage: "plus") {}
-        }
+        .pageToolbar([
+            PageToolbar.Button("Import from Wispr Flow", systemImage: "square.and.arrow.down") {},
+            PageToolbar.Button("Add Word", systemImage: "plus") {},
+        ])
     }
 }

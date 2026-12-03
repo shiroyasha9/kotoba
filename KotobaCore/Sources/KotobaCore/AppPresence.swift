@@ -48,6 +48,13 @@ public struct AppPresence: Sendable, Equatable {
         showsMenuBarIcon = isOn
     }
 
+    /// The launch, before anything is built. A launch by the owner opens a window (`window(at:needsOnboarding:)`), so it
+    /// counts as a request: kotoba starts in the Dock (no `LSUIElement`), and with Show in Dock off it would otherwise
+    /// leave the Dock at once and enter it again as the window shows.
+    public mutating func launched(_ launch: Launch) {
+        if launch == .user { windowRequested() }
+    }
+
     /// The click that opens a window, before the window is built.
     public mutating func windowRequested() {
         isWindowRequested = true

@@ -42,7 +42,7 @@ Measured in `make snapshots` (framed window at 960 x 640, legacy scroll bars as 
 - B, list and detail (dropped): from a page width of 720 pt, a 320 pt pane at the trailing side, at full height, with the selected dictation's full text, its text before cleanup, Play and its actions; the cards and the list took the rest. It used about 1.2 MB more once History opened, its list pane wrapped the "Keep audio" subtitle to four lines at the default window, and it made History unlike every other page again. Cards across both panes did not work: a grouped form keeps its sections at most about 704 pt wide.
 - Not prototyped: SwiftUI `.inspector`. It is attached to the whole split view (WWDC25 323), so History alone would need the window to own it, and its toggle goes in the toolbar, which History's design keeps free of buttons.
 
-Snapshots: `window-history-framed` (default), `window-history-small` and `window-history-wide`, light and dark.
+Snapshots: `window-history` (default), `window-history-small` and `window-history-wide`, light and dark.
 
 ## Unresolved
 

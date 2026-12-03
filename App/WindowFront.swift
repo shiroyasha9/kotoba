@@ -5,9 +5,10 @@ import AppKit
 ///
 /// Since macOS 14, `NSApp.activate()` is a request (cooperative activation). WindowServer grants it only while kotoba
 /// holds an activation from the owner: a click on a menu item usually gives one, but not always (2026-10-16: some
-/// Settings and History clicks got no activation; at launch WindowServer logs "CPS: Rejecting the request … due to
-/// the activation count being 0"). Every refused request on 2026-10-16 came 90-213 ms after the click, once the window
-/// was built; requests about 10 ms after the click were all granted. So kotoba asks before it builds or awaits.
+/// Settings and History clicks got no activation; at launch an agent app's request is always refused, "CPS: Rejecting
+/// the request … due to the activation count being 0", so kotoba starts as a Dock app, `DockAndMenuBar`). Every
+/// refused request on 2026-10-16 came 90-213 ms after the click, once the window was built; requests about 10 ms after
+/// the click were all granted. So kotoba asks before it builds or awaits.
 ///
 /// An inactive app's `makeKeyAndOrderFront` puts the window behind the active app's key window, so a refused request
 /// left the window behind the app the owner works in. `orderFrontRegardless` puts it in front of every app whatever

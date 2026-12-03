@@ -75,9 +75,8 @@ targets:
         # Without these two XcodeGen writes 1.0 and 1. Sparkle compares CFBundleVersion: raise it by one each release.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # Every launch starts as an agent, out of the Dock, so a launch with "Show in Dock" off never shows the icon;
-        # `App/DockAndMenuBar.swift` makes kotoba a Dock app as the first step of the launch (story 35).
-        LSUIElement: true
+        # No `LSUIElement`: kotoba starts as a Dock app, so macOS makes it the active app and its launch window opens
+        # with focus (owner, 2026-12-03). `App/DockAndMenuBar.swift` leaves the Dock with "Show in Dock" off (story 35).
         LSApplicationCategoryType: public.app-category.productivity
         NSSupportsAutomaticTermination: false
         NSSupportsSuddenTermination: false

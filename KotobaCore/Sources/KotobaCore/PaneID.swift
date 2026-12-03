@@ -35,7 +35,4 @@ public enum PaneID: String, Hashable, CaseIterable, Sendable {
         case .shortcuts, .speech, .dictionary, .modes, .microphones, .general: true
         }
     }
-
-    /// The pages with a search field: Edit > Find… (⌘F) puts the cursor in it. In the other pages Find stays off.
-    public var hasSearch: Bool { self == .dictionary || self == .history }
 }

@@ -84,6 +84,22 @@ struct AppPresenceTests {
         #expect(!presence.isInDock)
     }
 
+    /// kotoba starts as a Dock app (owner, 2026-12-03). A launch by the owner opens a window, so with Show in Dock off
+    /// it stays in the Dock from the start and its icon does not go and come back before the window shows.
+    @Test func aUserLaunchStaysInTheDockForItsWindow() {
+        let main = Window()
+        var presence = AppPresence(showsInDock: false, showsMenuBarIcon: true)
+        presence.launched(.user)
+        #expect(presence.isInDock)
+        presence.windowOpened(ObjectIdentifier(main))
+        presence.windowClosed(ObjectIdentifier(main))
+        #expect(!presence.isInDock)
+
+        presence = AppPresence(showsInDock: false, showsMenuBarIcon: true)
+        presence.launched(.login)
+        #expect(!presence.isInDock)
+    }
+
     @Test func aWindowShownAgainCountsOnce() {
         let main = Window()
         var presence = AppPresence(showsInDock: false, showsMenuBarIcon: true)

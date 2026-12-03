@@ -62,7 +62,7 @@ enum Snapshots {
         Pane.emptyWindowSnapshots,
         MainWindow.tileSnapshots,
         MainWindow.pageSystemSnapshots,
-        MainWindow.frameChecks,
+        MainWindow.titleChecks,
         MainWindow.pageToolbarSnapshots,
     ]
 

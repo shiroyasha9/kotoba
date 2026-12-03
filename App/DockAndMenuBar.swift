@@ -4,11 +4,13 @@ import KotobaCore
 /// Applies `AppPresence` (KotobaCore) to AppKit: the activation policy, the menu bar icon and the Dock badge. The only
 /// caller of `setActivationPolicy` besides the snapshot run (lint `activation_policy`).
 ///
-/// The Info.plist keeps `LSUIElement`, so every launch starts out of the Dock; `start()`, the first step of
-/// `applicationDidFinishLaunching`, enters it. Switching there costs 0.5 ms and 0.25 MB, and a launch with "Show in
-/// Dock" off never shows the icon (docs/research/dock-app.md). Each later change waits on its event: a setting, the
-/// click that asks for a window (`WindowFront.activate`), a window shown (`WindowFront.show`) or closed, kotoba no
-/// longer active. Nothing runs at idle.
+/// The Info.plist has no `LSUIElement`, so every launch starts in the Dock as the active app, and the launch window
+/// opens with focus (owner, 2026-12-03). An agent app is never activated at launch: its window opened without focus,
+/// and SwiftUI moved the sidebar 10 pt up at the first click in it. `start(_:)`, the first step of
+/// `applicationDidFinishLaunching`, leaves the Dock when "Show in Dock" is off and the launch opens no window, as at
+/// login: the icon shows for about 100 ms then (docs/research/dock-app.md). Each later change waits on its event: a
+/// setting, the click that asks for a window (`WindowFront.activate`), a window shown (`WindowFront.show`) or closed,
+/// kotoba no longer active. Nothing runs at idle.
 @MainActor
 final class DockAndMenuBar {
     static let shared = DockAndMenuBar()
@@ -32,7 +34,8 @@ final class DockAndMenuBar {
     private init() {}
 
     /// The first step of the launch, before anything builds a window or the menu bar icon.
-    func start() {
+    func start(_ launch: AppPresence.Launch) {
+        presence.launched(launch)
         apply()
         resignObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification, object: nil, queue: .main

@@ -72,9 +72,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // First, so the Dock icon comes before any window (story 35).
-        DockAndMenuBar.shared.start()
         let launch = DockAndMenuBar.launch()
+        // First, so the Dock icon is settled before any window (story 35).
+        DockAndMenuBar.shared.start(launch)
         // A recording file made after this is never taken for an orphan (`OrphanAudio`).
         let launchedAt = Date.now
         CGEventPaster.trackKeyboardLayout()
