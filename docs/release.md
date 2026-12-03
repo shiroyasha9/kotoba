@@ -53,9 +53,9 @@ Before a release that ships the Writing mode (per-app modes, `docs/research/per-
   `Autoupdate`, `Updater.app` and XPC services with the Developer ID, hardened runtime and a secure timestamp;
   notarization rejects the upstream signatures. `scripts/verify-release.sh` checks each of them.
 - kotoba is not sandboxed, so Sparkle's XPC services are not used. They stay in the framework, signed.
-- kotoba is not the active app when a scheduled check ends, so Sparkle's alert opens behind other windows. As a gentle
-  reminder, the menu bar icon shows a dot and the menu item reads "Install Update…" until the user looks at the
-  alert (`App/Updater.swift`).
+- Sparkle brings its alert to the front only when the feed answers within 3 s of launch. Later it waits until kotoba
+  is active (in the Dock) or opens the alert behind other windows (menu bar only). As a gentle reminder, the menu bar
+  icon shows a dot and the menu item reads "Install Update…" until the user looks at the alert (`App/Updater.swift`).
 - Debug builds (`make build`) are a separate install, "kotoba Dev" (`tech.teensy.kotoba.dev`, `App/Install.swift`).
   They do not start the updater and hide "Check for Updates…" and the Updates section, so a development build is
   never replaced by a release (`Updater.forThisBuild()`). `scripts/verify-release.sh` checks that the release keeps
